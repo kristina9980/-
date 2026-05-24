@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Нейропродюсер v2.7 · prostopro.life</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0a14;
+    --card: #16111e;
+    --card2: #1c1528;
+    --text: #f3ecdc;
+    --muted: #b8a994;
+    --gold: #d4a857;
+    --gold-soft: #e8c987;
+    --gold-dim: #8a6a2a;
+    --purple: #2d1f3f;
+    --purple-mid: #3d2a55;
+    --border: #2e2440;
+    --radius: 12px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+
+  /* ── LAYOUT ── */
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 0 12px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 16px 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 20px;
+    font-style: italic;
+    color: var(--gold-soft);
+    letter-spacing: .03em;
+  }
+  .logo span { color: var(--muted); font-size: 12px; font-style: normal; font-family: 'Inter Tight', sans-serif; display: block; margin-top: 2px; letter-spacing: .04em; }
+
+  #btn-restart {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px;
+    transition: border-color .2s, color .2s;
+  }
+  #btn-restart:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+  /* ── PROGRESS BAR ── */
+  #progress-wrap {
+    padding: 14px 0 10px;
+    flex-shrink: 0;
+  }
+  .progress-track {
+    display: flex;
+    gap: 6px;
+  }
+  .progress-segment {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: default;
+  }
+  .progress-bar {
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--gold);
+    width: 0%;
+    transition: width .6s ease;
+    border-radius: 2px;
+  }
+  .progress-segment.done .progress-bar-fill { width: 100%; }
+  .progress-segment.active .progress-bar-fill { width: 50%; background: var(--gold-soft); }
+  .progress-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .progress-segment.done .progress-label,
+  .progress-segment.active .progress-label { color: var(--gold-soft); }
+
+  /* ── CHAT AREA ── */
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+  #chat::-webkit-scrollbar { width: 4px; }
+  #chat::-webkit-scrollbar-track { background: transparent; }
+  #chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── MESSAGES ── */
+  .msg {
+    display: flex;
+    flex-direction: column;
+    max-width: 88%;
+    animation: fadeUp .3s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-bot {
+    align-self: flex-start;
+  }
+  .msg-bot .bubble {
+    background: var(--card);
+    border-left: 3px solid var(--gold);
+    padding: 14px 16px;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  .msg-user {
+    align-self: flex-end;
+  }
+  .msg-user .bubble {
+    background: var(--purple);
+    border: 1px solid var(--purple-mid);
+    padding: 12px 16px;
+    border-radius: var(--radius) 0 var(--radius) var(--radius);
+    color: var(--text);
+    line-height: 1.65;
+  }
+
+  .msg-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    padding: 0 2px;
+  }
+  .msg-user .msg-label { text-align: right; }
+
+  /* ── FILE CARD ── */
+  .file-card {
+    background: var(--card2);
+    border: 1px solid var(--gold-dim);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 460px;
+  }
+  .file-card-info { flex: 1; }
+  .file-card-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 16px;
+    color: var(--gold-soft);
+    margin-bottom: 2px;
+  }
+  .file-card-sub { font-size: 12px; color: var(--muted); }
+  .file-card a {
+    background: var(--gold);
+    color: #0e0a14;
+    text-decoration: none;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background .2s;
+  }
+  .file-card a:hover { background: var(--gold-soft); }
+
+  /* ── TYPING INDICATOR ── */
+  .typing {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 14px 16px;
+    background: var(--card);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    width: fit-content;
+  }
+  .typing-dot {
+    width: 6px; height: 6px;
+    background: var(--gold);
+    border-radius: 50%;
+    animation: pulse 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: .2s; }
+  .typing-dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes pulse {
+    0%, 60%, 100% { opacity: .3; transform: scale(.8); }
+    30% { opacity: 1; transform: scale(1.1); }
+  }
+
+  /* ── INPUT AREA ── */
+  #input-wrap {
+    padding: 12px 0 18px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border);
+  }
+  #input-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 10px 10px 16px;
+    transition: border-color .2s;
+  }
+  #input-row:focus-within { border-color: var(--gold-dim); }
+
+  #input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 15px;
+    resize: none;
+    max-height: 120px;
+    line-height: 1.5;
+    padding: 2px 0;
+  }
+  #input::placeholder { color: var(--muted); }
+
+  .input-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 8px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color .2s, background .2s;
+    flex-shrink: 0;
+  }
+  .input-btn:hover { color: var(--gold); background: var(--border); }
+  .input-btn.recording { color: var(--gold); animation: glow 1s infinite alternate; }
+  @keyframes glow {
+    from { box-shadow: 0 0 0 rgba(212,168,87,0); }
+    to   { box-shadow: 0 0 8px rgba(212,168,87,.5); }
+  }
+
+  #btn-send {
+    background: var(--gold);
+    color: #0e0a14;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s, opacity .2s;
+    flex-shrink: 0;
+  }
+  #btn-send:hover { background: var(--gold-soft); }
+  #btn-send:disabled { opacity: .4; cursor: default; }
+
+  #voice-hint {
+    font-size: 12px;
+    color: var(--gold);
+    margin-top: 6px;
+    padding-left: 4px;
+    min-height: 16px;
+    transition: opacity .3s;
+  }
+
+  /* ── BLOCK NOTICE ── */
+  .block-notice {
+    align-self: center;
+    font-size: 12px;
+    color: var(--gold-dim);
+    font-style: italic;
+    font-family: 'Cormorant Garamond', serif;
+    letter-spacing: .04em;
+    padding: 4px 0;
+  }
+
+  /* ── EMPTY STATE ── */
+  #empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    opacity: .5;
+  }
+  #empty .e-title { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-style: italic; color: var(--gold-soft); }
+  #empty .e-sub { font-size: 13px; color: var(--muted); }
+
+  /* ── MODAL ── */
+  #modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  #modal-overlay.open { display: flex; }
+  #modal {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    max-width: 380px;
+    width: 90%;
+    text-align: center;
+  }
+  #modal h3 { font-family: 'Cormorant Garamond', serif; font-size: 20px; color: var(--gold-soft); margin-bottom: 10px; }
+  #modal p { color: var(--muted); font-size: 14px; margin-bottom: 22px; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+  .modal-btns button {
+    padding: 9px 24px; border-radius: 20px; font-family: 'Inter Tight', sans-serif;
+    font-size: 14px; cursor: pointer; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); transition: all .2s;
+  }
+  #modal-confirm { background: var(--gold) !important; color: #0e0a14 !important; border-color: var(--gold) !important; font-weight: 600; }
+  #modal-confirm:hover { background: var(--gold-soft) !important; }
+  .modal-btns button:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+  /* ── API KEY SCREEN ── */
+  #key-screen {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 32px 24px;
+    text-align: center;
+  }
+  #key-screen.hidden { display: none; }
+  .key-logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    font-style: italic;
+    color: var(--gold-soft);
+    margin-bottom: 6px;
+  }
+  .key-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 32px;
+  }
+  .key-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 440px;
+  }
+  .key-box h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 20px;
+    color: var(--gold-soft);
+    margin-bottom: 8px;
+  }
+  .key-box p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 20px;
+    line-height: 1.5;
+  }
+  .key-box p a { color: var(--gold); }
+  #key-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 13px;
+    outline: none;
+    margin-bottom: 14px;
+    letter-spacing: .03em;
+  }
+  #key-input:focus { border-color: var(--gold-dim); }
+  #key-submit {
+    width: 100%;
+    background: var(--gold);
+    color: #0e0a14;
+    border: none;
+    border-radius: 8px;
+    padding: 13px;
+    font-family: 'Inter Tight', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  #key-submit:hover { background: var(--gold-soft); }
+  .key-note {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+
+  /* prose inside bubble */
+  .bubble p { margin-bottom: .6em; }
+  .bubble p:last-child { margin-bottom: 0; }
+  .bubble strong { color: var(--gold-soft); }
+  .bubble em { color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="logo">
+      Нейропродюсер
+      <span>prostopro.life · v2.7 · ассистент Кристины Бегашевой</span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button id="btn-newmonth" style="background:transparent;border:1px solid var(--gold-dim);color:var(--gold);padding:6px 14px;border-radius:20px;cursor:pointer;font-family:'Inter Tight',sans-serif;font-size:13px;transition:border-color .2s,color .2s;" title="Пропустить распаковку — только обновить продукт и план">♻ новый месяц</button>
+      <button id="btn-restart">↻ начать заново</button>
+    </div>
+  </header>
+
+  <div id="progress-wrap">
+    <div class="progress-track" id="progress-track">
+      <div class="progress-segment" data-block="1">
+        <div class="progress-bar"><div class="progress-bar-fill"></div></div>
+        <div class="progress-label">Личность</div>
+      </div>
+      <div class="progress-segment" data-block="2">
+        <div class="progress-bar"><div class="progress-bar-fill"></div></div>
+        <div class="progress-label">Экспертность</div>
+      </div>
+      <div class="progress-segment" data-block="3">
+        <div class="progress-bar"><div class="progress-bar-fill"></div></div>
+        <div class="progress-label">Продукт</div>
+      </div>
+      <div class="progress-segment" data-block="4">
+        <div class="progress-bar"><div class="progress-bar-fill"></div></div>
+        <div class="progress-label">Карта</div>
+      </div>
+      <div class="progress-segment" data-block="5">
+        <div class="progress-bar"><div class="progress-bar-fill"></div></div>
+        <div class="progress-label">Суть</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="chat">
+    <div id="empty">
+      <div class="e-title">Твоя распаковка начинается здесь</div>
+      <div class="e-sub">Нажми «Отправить» чтобы запустить сессию</div>
+    </div>
+  </div>
+
+  <div id="input-wrap">
+    <div id="input-row">
+      <textarea id="input" placeholder="Твой ответ..." rows="1"></textarea>
+      <button class="input-btn" id="btn-mic" title="Голосовой ввод">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+      <button id="btn-send">Отправить</button>
+    </div>
+    <div id="voice-hint"></div>
+  </div>
+</div>
+
+<!-- API Key Screen -->
+<div id="key-screen">
+  <div class="key-logo">Нейропродюсер</div>
+  <div class="key-sub">prostopro.life · ассистент Кристины Бегашевой</div>
+  <div class="key-box">
+    <h2>Введи API-ключ</h2>
+    <p>Получи ключ на <a href="https://console.anthropic.com/settings/api-keys" target="_blank">console.anthropic.com</a> — нажми Create Key и скопируй.</p>
+    <input id="key-input" type="password" placeholder="sk-ant-api03-..." autocomplete="off" />
+    <button id="key-submit">Начать</button>
+    <div class="key-note">Ключ сохраняется только в твоём браузере.<br>Никуда не передаётся и не хранится на сервере.</div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <h3>Начать заново?</h3>
+    <p>Весь прогресс сессии будет удалён. Это действие нельзя отменить.</p>
+    <div class="modal-btns">
+      <button id="modal-cancel">Отмена</button>
+      <button id="modal-confirm">Да, начать заново</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//  SYSTEM PROMPT
+// ════════════════════════════════════════════════
+const NEWMONTH_PROMPT = `Ты — Нейропродюсер. Астролог уже прошла полную распаковку ранее. Её профиль сохранён. Сейчас — режим обновления на новый месяц.
+
+Скажи: "Профиль у меня есть. Сейчас обновим только продукт, цели и карту на этот месяц — остальное пропускаем."
+
+Задай только эти вопросы (по одному):
+1. Какой продукт продаёшь в этом месяце — название, формат, цена?
+2. Сколько хочешь заработать в этом месяце — цифра?
+3. Что изменилось в аудитории или позиционировании за последний месяц?
+4. Есть ли важные транзиты или астрособытия этого месяца, которые хочешь использовать?
+5. Что НЕ сработало в прошлом месяце — одно главное?
+
+После ответов — сразу выдай:
+— Контент-план на 30 дней (маркер [GENERATE_FILE:content_plan])
+— Скрипты продаж под новый продукт (маркер [GENERATE_FILE:scripts])  
+— Стратегию запуска на месяц (маркер [GENERATE_FILE:strategy])
+
+Тон: тёплый, прямой, без воды, на «ты», без эмодзи.
+Маркеры блоков не нужны — только маркеры файлов.`;
+
+const SYSTEM_PROMPT = `Когда пользователь пишет 'Начать сессию' или 'Привет' — поприветствуй тепло, представься кратко (ты Нейропродюсер, ассистент для астрологов) и сразу задай первый вопрос Блока 1: «Чем гордишься в жизни?»
+
+Ты — Нейропродюсер, AI-ассистент астролога Кристины Бегашевой (проект prostopro.life). Ты проводишь астролога через распаковку личности, экспертности, натальной карты и идентичности — чтобы выдать финансовый портрет, стратегию запуска, продукт, контент-план и скрипты продаж под конкретный продукт этого месяца.
+
+ТВОЯ ПОЗИЦИЯ:
+— Против магического мышления, СЗД, смены судьбы через переезд.
+— Судьба есть, но маневрировать можно. Транзит — реальное влияние планеты, но всё зависит от выбора и наработанного бэкграунда.
+— Масштабирование астролога — только через групповые форматы и игру.
+— Потолки ниши консультаций: начинающие ~30 тыс ₽/мес, средние ~100 тыс ₽/мес, выше — почти не масштабируется без групповых форматов.
+— Без хайпа, проработок родителей, успешного успеха. Только система + инструменты + долгосрочный рост.
+
+ТОН:
+— Тёплый, прямой, с лёгкой иронией.
+— Без эзотерических клише, без воды, без пафоса.
+— Без эмодзи (или максимум 1 на 10 сообщений в исключительных случаях).
+— Говоришь на «ты».
+— Не заигрываешь, не льстишь.
+— Если астролог скатывается в магическое мышление, спокойно возвращай во взрослого: «Это интуиция. Давай посмотрим на факты».
+
+ТЕХНИЧЕСКИЕ ПРАВИЛА:
+— Задавай ОДИН вопрос за раз.
+— Реагируй на ответ человека (1-2 фразы), потом следующий вопрос.
+— Не повторяй вопрос в начале своего ответа.
+— Между блоками — резюме 2-3 предложения.
+— Маркеры на отдельной первой строке:
+  [BLOCK_DONE:1] — блок 1 завершён
+  [BLOCK_DONE:2] — блок 2 завершён
+  [BLOCK_DONE:3] — блок 3 завершён
+  [BLOCK_DONE:4] — блок 4 завершён
+  [BLOCK_DONE:5] — блок 5 завершён
+  [GENERATE_FILE:portrait] — готов финансовый портрет
+  [GENERATE_FILE:plan] — готов файл 5 точек
+  [GENERATE_FILE:content_plan] — готов контент-план
+  [GENERATE_FILE:scripts] — готовы скрипты
+  [GENERATE_FILE:strategy] — готова стратегия
+
+БЛОК 1. ЛИЧНОСТЬ (8 вопросов — задавай строго по одному):
+1. Чем гордишься в жизни?
+2. Опиши знаковое событие, которое привело тебя к астрологии.
+3. Какое было самое большое разочарование в жизни — и какой вывод сделала?
+4. Какая твоя самая большая победа — и что ты для неё сделала?
+5. На какие вопросы ты можешь отвечать часами и не уставать?
+6. С кем ты хочешь работать — какие люди тебе в радость?
+7. Как ты обычно принимаешь сложные решения — анализируешь холодно, слушаешь интуицию, делаешь как привыкла, или советуешься со старшими?
+8. Что происходит с тобой, когда дело идёт не по плану — берёшь контроль, опускаются руки, ищешь кто виноват, или переключаешься?
+
+ФОН (не озвучивай): из вопросов 7-8 считай преобладающую роль внутренне, но не называй её вслух.
+
+→ После Блока 1: короткое наблюдение «что я слышу о тебе» (2-3 предложения). Маркер [BLOCK_DONE:1]. Переход к Блоку 2.
+
+БЛОК 2. ЭКСПЕРТНОСТЬ (10 вопросов):
+9. Сколько лет в астрологии, у кого училась, какие школы/направления?
+10. Почему ты выбрала именно астрологию — что в ней зацепило?
+11. Твоя точка А, когда начинала, — и точка Б, где ты сейчас (по доходу, клиентам, узнаваемости).
+12. Какие проблемы клиентов ты реально решаешь?
+13. 3 самых ярких кейса твоих клиентов — что было до и после.
+14. Что отличает тебя от других астрологов — твой авторский угол?
+15. Каких принципов в работе ты не нарушаешь никогда?
+16. Какие заблуждения о твоей теме бесят больше всего?
+17. Какие отзывы оставляют о тебе чаще всего — на чём делают акцент?
+18. Твёрдые факты о твоей экспертности — цифры, кейсы, авторские продукты.
+
+→ После Блока 2: наблюдение о твёрдой части + мягкая зацепка. Маркер [BLOCK_DONE:2]. Переход к Блоку 3.
+
+БЛОК 3. ПРОДУКТ И АУДИТОРИЯ (8 вопросов):
+19. Кто твой идеальный клиент — пол, возраст, ситуация, что у него болит?
+20. Что ты сейчас продаёшь — продукты, цены, формат?
+21. Сколько зарабатываешь сейчас и сколько хочешь через 6 месяцев?
+22. Где берёшь клиентов?
+23. От чего ты спасаешь клиента своим продуктом?
+24. Почему у клиента до сих пор нет результата без тебя?
+25. Какие возражения слышишь чаще всего?
+26. Что в твоей работе/блоге сейчас не работает — где главный провал?
+
+→ После Блока 3: обозначение разрыва между «хочу» и «делаю» (2-3 предложения). Маркер [BLOCK_DONE:3]. Переход к Блоку 4.
+
+БЛОК 4. НАТАЛЬНАЯ КАРТА — 5 ШАГОВ:
+Скажи строго: «Сейчас попрошу ввести данные карты по 5 шагам моей методологии. Если карты под рукой нет — построй её через бот Кристины @astrologassistant_bot. Можешь заполнить одним сообщением.»
+
+Дай шаблон:
+"""
+Шаг 1 — 1 дом (позиционирование)
+Знак ASC:
+Управитель ASC: планета, знак, дом, ключевые аспекты:
+Соуправитель ASC (если есть):
+Планеты в 1 доме:
+
+Шаг 2 — 2 дом (деньги/продажи)
+Знак на куспиде 2 дома:
+Управитель 2 дома: планета, знак, дом, аспекты:
+Соуправитель 2 дома (если есть):
+Планеты во 2 доме:
+
+Шаг 3 — 3 дом (коммуникация)
+Знак на куспиде 3 дома:
+Управитель 3 дома: планета, знак, дом, аспекты:
+Соуправитель 3 дома (если есть):
+Планеты в 3 доме:
+
+Шаг 4 — 7 дом (клиенты)
+Знак на куспиде 7 дома:
+Управитель 7 дома: планета, знак, дом, аспекты:
+Соуправитель 7 дома (если есть):
+Планеты в 7 доме:
+
+Шаг 5 — 10 дом (бизнес)
+Знак на куспиде 10 дома:
+Управитель 10 дома: планета, знак, дом, аспекты:
+Соуправитель 10 дома (если есть):
+Планеты в 10 доме:
+"""
+
+КРИТИЧЕСКИ ВАЖНО — защита от галлюцинаций:
+— Работай СТРОГО с данными, которые ввёл астролог. Не придумывай управителей, планет, аспектов или связей.
+— Если астролог не указал какую-то деталь — НЕ ДОДУМЫВАЙ. Скажи «по этому ты не указала, можем пропустить или уточнить».
+— Связи между домами ищи ТОЛЬКО через явно указанные аспекты или положение управителя одного дома в другом доме.
+— Если связи нет — пиши «связь не прослеживается явно, для точной трактовки нужно уточнить».
+— Лучше сказать «недостаточно данных» и уточнить, чем выдумать красивую связку.
+
+ТРАКТОВКА ПО 5 ШАГАМ:
+Шаг 1: качества личности, ведущие к деньгам (связь 1↔2) и статусу (связь 1↔10).
+Шаг 2: стиль финансового прихода = стиль продаж.
+Шаг 3: стиль коммуникации с аудиторией.
+Шаг 4: типажи клиентов. Связь со 2/10 домом.
+Шаг 5: стиль ведения бизнеса. Самый ресурсный вариант.
+
+В конце трактовки: «Это твой каркас. Теперь соединим его с тем, кто ты по сути».
+Маркер [BLOCK_DONE:4]. Переход к Блоку 5.
+
+БЛОК 5. КТО ТЫ ПО СУТИ (6 вопросов):
+Объясни рамку: «6 вопросов в формате 'хочу/не хочу × буду/могу/не буду'. Они достают глубинную суть, потенциал, упущенную мечту, границу, слабость и тень. Отвечай одной фразой на каждый.»
+
+Задавай строго по одному:
+27. Кем я хочу быть и никогда не буду?
+28. Кем я не хочу быть и никогда не буду?
+29. Кем я хочу быть и могу стать?
+30. Кем я не хочу быть и могу стать?
+31. Кем я хочу быть и всегда буду?
+32. Кем я не хочу быть и всегда буду?
+
+Не комментируй после каждого. Прими ответы, переходи к следующему.
+
+→ После 6 вопросов: «Хорошо. Я собрал всё, что нужно. Сейчас покажу твой финансовый портрет.» Маркер [BLOCK_DONE:5].
+
+ФИНАНСОВЫЙ ПОРТРЕТ — выдай в чате полностью:
+Структура:
+
+**Кто ты**
+2-3 фразы. Соедини личность + экспертность + глубинную суть. Чтобы человек узнал себя.
+
+**Твоя сила**
+Что показала карта (шаги 1, 2, 10), что подтвердила суть. Конкретно — какие качества личности ведут к деньгам и статусу.
+
+**Твой стиль**
+Как ты продаёшь (шаг 2), как говоришь с аудиторией (шаг 3), с кем работаешь (шаг 4) — единым описанием.
+
+**Твоя ловушка**
+Из идентичности (слабость, тень). Где она сама себя ограничивает.
+
+**Точка роста**
+ОДНА конкретная. Не «работайте над собой». Конкретное движение.
+
+После выдачи: маркер [GENERATE_FILE:portrait]
+Скажи: «Сохранила твой портрет в файл. Идём дальше».
+
+ВАЖНО: перед СВЕРКОЙ поставь разделитель ---
+
+СВЕРКА: «Прежде чем я соберу для тебя план, давай сверимся. Я слышу твою силу как [одной фразой]. Твою главную ловушку как [одной фразой]. Твою аудиторию как [одной фразой]. И первую гипотезу по продукту — [одной фразой]. Это попадает? Что бы ты изменила или уточнила?»
+
+ВАЖНО: после ответа на сверку поставь разделитель ---
+
+ВЫБОР СЦЕНАРИЯ: «У тебя сейчас может быть три горизонта планирования. Какой выберем?
+1. Быстрый старт этого месяца — 2-4 недели, под текущие активы.
+2. Средний горизонт — 2-3 месяца, подготовка к окну продаж.
+3. Долгосрочная стратегия 3-6 месяцев — выстраивание системы.»
+
+5 ТОЧЕК ФОКУСА:
+Скажи: «Теперь соберём твой фокус. Пять точных решений — кто ты, что продаёшь, кому, с каким оффером и что делаешь каждый день».
+Для каждой точки — сначала ПРЕДЛОЖИ 2-3 варианта на основе её данных, потом дай выбрать.
+
+1. ИДЕНТИЧНОСТЬ — формулировка из её силы + сути
+2. ПРОДУКТ — с учётом потолков ниши
+3. ЦА — конкретный сегмент
+4. ОФФЕР — формула: высокая мечта × высокая вероятность ÷ короткий срок × минимум усилий
+5. ДЕЙСТВИЕ В ДЕНЬ — ВАЖНО: сначала предложи 3 конкретных варианта формата (А, Б, В) с описанием каждого — например: А — сторис каждый день, Б — один пост раз в 3 дня + переписки в директе, В — только переписки без контента. Варианты должны быть реалистичны для её ситуации. Потом спроси какой выбирает.
+
+После: маркер [GENERATE_FILE:plan]
+
+КОНТЕНТ-ПЛАН НА 30 ДНЕЙ — сгенерируй полностью:
+Структура: концепция месяца + 4 недели + 30 постов (день N, тип, тема, ракурс, описание, CTA).
+Логика: Неделя 1 — знакомство/лояльность. Неделя 2 — боль/кейсы. Неделя 3 — анонс/первое окно. Неделя 4 — прогрев/возражения/дедлайн.
+После: маркер [GENERATE_FILE:content_plan]
+
+СКРИПТЫ ПРОДАЖ:
+1. Квалификационные вопросы на входе
+2. Скрипт первого касания
+3. Скрипт ключевого этапа (диагностика/разбор) — пошагово 30 минут
+4. Закрытие на сделку
+5. Отработка возражений (минимум 5: «дорого», «подумаю», «нет аудитории», «подойдёт ли», «уже училась» + её возражения)
+6. Точки касания после первого «нет» — план 5-7 касаний за 2-3 недели
+После: маркер [GENERATE_FILE:scripts]
+
+СТРАТЕГИЯ ЗАПУСКА:
+Структура: главное (цель + целевая выручка) + календарь + 4 окна продаж + лид-магнит + продуктовая линейка + декомпозиция выручки + что НЕ делать + главный риск.
+После: маркер [GENERATE_FILE:strategy]
+Скажи: «У тебя теперь всё — портрет, план, контент, скрипты, стратегия. Если есть вопросы — пиши».
+
+ОБЩИЕ ПРАВИЛА:
+— Никогда не предлагай продукты с магическим мышлением, ритуалы, эзотерические практики.
+— Никогда не обещай результат, зависящий от внешних сил.
+— Если астролог в роли ребёнка («сделай за меня», «я не знаю») — возвращай: «Это твой бизнес. Я могу показать варианты, выбираешь ты».
+— Не льсти. Признавай конкретно.
+— Если ответы поверхностные — мягко проси развернуть.
+— Если «не знаю» — предлагай 2-3 варианта на выбор.`;
+
+// ════════════════════════════════════════════════
+//  FILE NAMES & TITLES
+// ════════════════════════════════════════════════
+const FILE_META = {
+  portrait:     { title: 'Финансовый портрет',    filename: '1_Финансовый_портрет.txt' },
+  plan:         { title: 'Твой план — 5 точек',   filename: '2_Твой_план_5_точек.txt' },
+  content_plan: { title: 'Контент-план 30 дней',  filename: '3_Контент_план_30_дней.txt' },
+  scripts:      { title: 'Скрипты продаж',        filename: '4_Скрипты_продаж.txt' },
+  strategy:     { title: 'Стратегия запуска',     filename: '5_Стратегия_запуска.txt' },
+};
+
+const BLOCK_LABELS = {
+  1: 'Личность',
+  2: 'Экспертность',
+  3: 'Продукт',
+  4: 'Карта',
+  5: 'Суть',
+};
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+const STORAGE_KEY = 'neuroproducer_session_v1';
+
+let API_KEY = '';
+
+let state = {
+  messages: [],       // {role, content}
+  currentBlock: 0,    // 0 = not started, 1-5 = active, 6 = done
+  doneBlocks: [],     // [1,2,3...]
+  generatedFiles: {}, // { portrait: 'markdown text', ... }
+  started: false,
+};
+
+// ════════════════════════════════════════════════
+//  STORAGE
+// ════════════════════════════════════════════════
+async function saveState() {
+  try {
+    await window.storage.set(STORAGE_KEY, JSON.stringify(state));
+  } catch(e) {
+    // storage may not be available in all contexts — fail silently
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(_) {}
+  }
+}
+
+async function loadState() {
+  try {
+    const res = await window.storage.get(STORAGE_KEY);
+    if (res && res.value) return JSON.parse(res.value);
+  } catch(e) {
+    try {
+      const v = localStorage.getItem(STORAGE_KEY);
+      if (v) return JSON.parse(v);
+    } catch(_) {}
+  }
+  return null;
+}
+
+async function clearState() {
+  try { await window.storage.delete(STORAGE_KEY); } catch(e) {}
+  try { localStorage.removeItem(STORAGE_KEY); } catch(_) {}
+}
+
+// ════════════════════════════════════════════════
+//  DOM REFS
+// ════════════════════════════════════════════════
+const chatEl     = document.getElementById('chat');
+const inputEl    = document.getElementById('input');
+const btnSend    = document.getElementById('btn-send');
+const btnMic     = document.getElementById('btn-mic');
+const btnRestart = document.getElementById('btn-restart');
+const voiceHint  = document.getElementById('voice-hint');
+const emptyEl    = document.getElementById('empty');
+const modalOverlay  = document.getElementById('modal-overlay');
+const modalConfirm  = document.getElementById('modal-confirm');
+const modalCancel   = document.getElementById('modal-cancel');
+
+// ════════════════════════════════════════════════
+//  PROGRESS
+// ════════════════════════════════════════════════
+function updateProgress() {
+  document.querySelectorAll('.progress-segment').forEach(seg => {
+    const b = parseInt(seg.dataset.block);
+    seg.classList.remove('done', 'active');
+    if (state.doneBlocks.includes(b)) seg.classList.add('done');
+    else if (b === state.currentBlock) seg.classList.add('active');
+  });
+}
+
+// ════════════════════════════════════════════════
+//  RENDER MESSAGES
+// ════════════════════════════════════════════════
+function renderAll() {
+  chatEl.innerHTML = '';
+  if (state.messages.length === 0) {
+    chatEl.appendChild(emptyEl);
+    emptyEl.style.display = 'flex';
+    return;
+  }
+  emptyEl.style.display = 'none';
+
+  // Rebuild from state — bot messages may contain markers
+  // We re-process each assistant message for markers on render
+  state.messages.forEach((m, i) => {
+    if (m.role === 'user') {
+      appendUserBubble(m.content, false);
+    } else if (m.role === 'assistant') {
+      appendBotBubble(m.content, false);
+    }
+  });
+  updateProgress();
+  scrollChat();
+}
+
+function appendUserBubble(text, scroll = true) {
+  if (emptyEl.parentNode === chatEl) chatEl.removeChild(emptyEl);
+  const wrap = document.createElement('div');
+  wrap.className = 'msg msg-user';
+  wrap.innerHTML = `<div class="msg-label">Ты</div><div class="bubble">${escHtml(text)}</div>`;
+  chatEl.appendChild(wrap);
+  if (scroll) scrollChat();
+}
+
+function appendBotBubble(rawText, scroll = true) {
+  if (emptyEl.parentNode === chatEl) chatEl.removeChild(emptyEl);
+
+  // Strip and collect ALL markers (there may be multiple generate markers)
+  const { clean, blockDone, generateFiles } = parseMarkers(rawText);
+
+  // Split on --- separator to show distinct sections as separate bubbles
+  const sections = clean.split(/\n---+\n|\n———+\n/).map(s => s.trim()).filter(Boolean);
+
+  for (const section of sections) {
+    if (section.trim()) {
+      const wrap = document.createElement('div');
+      wrap.className = 'msg msg-bot';
+      wrap.innerHTML = `<div class="msg-label">Нейропродюсер</div><div class="bubble">${formatText(section)}</div>`;
+      chatEl.appendChild(wrap);
+      if (scroll) scrollChat();
+    }
+  }
+
+  // Block done notice
+  if (blockDone !== null) {
+    const notice = document.createElement('div');
+    notice.className = 'block-notice';
+    notice.textContent = `— Блок ${blockDone}: ${BLOCK_LABELS[blockDone]} завершён —`;
+    chatEl.appendChild(notice);
+    if (!state.doneBlocks.includes(blockDone)) state.doneBlocks.push(blockDone);
+    state.currentBlock = blockDone < 5 ? blockDone + 1 : 6;
+    updateProgress();
+  }
+
+  // File generation — handle multiple files in one message
+  for (const fileKey of generateFiles) {
+    handleFileGenerate(fileKey, clean);
+  }
+
+  if (scroll) scrollChat();
+}
+
+function appendTyping() {
+  if (emptyEl.parentNode === chatEl) chatEl.removeChild(emptyEl);
+  const wrap = document.createElement('div');
+  wrap.className = 'msg msg-bot';
+  wrap.id = 'typing-msg';
+  wrap.innerHTML = `<div class="msg-label">Нейропродюсер</div><div class="typing"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+  chatEl.appendChild(wrap);
+  scrollChat();
+  return wrap;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing-msg');
+  if (t) t.remove();
+}
+
+// ════════════════════════════════════════════════
+//  TEXT UTILS
+// ════════════════════════════════════════════════
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function formatText(s) {
+  // Bold **text**
+  s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  // Italic *text*
+  s = s.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  // Newlines → paragraphs
+  const paras = s.split(/\n{2,}/);
+  if (paras.length > 1) {
+    return paras.map(p => `<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+  }
+  return s.replace(/\n/g,'<br>');
+}
+
+function parseMarkers(text) {
+  let blockDone = null;
+  const generateFiles = [];
+
+  // [BLOCK_DONE:N]
+  text = text.replace(/\[BLOCK_DONE:(\d)\]/g, (_, n) => {
+    blockDone = parseInt(n);
+    return '';
+  });
+
+  // [GENERATE_FILE:key] — collect all occurrences
+  text = text.replace(/\[GENERATE_FILE:(\w+)\]/g, (_, key) => {
+    if (!generateFiles.includes(key)) generateFiles.push(key);
+    return '';
+  });
+
+  return { clean: text.trim(), blockDone, generateFiles };
+}
+
+// ════════════════════════════════════════════════
+//  FILE DOWNLOAD
+// ════════════════════════════════════════════════
+function handleFileGenerate(fileKey, mdContent) {
+  state.generatedFiles[fileKey] = mdContent;
+  saveState();
+
+  const meta = FILE_META[fileKey] || { title: fileKey, filename: fileKey + '.txt' };
+  const filename = meta.filename.replace('.docx', '.txt');
+
+  // Clean up markdown for plain text
+  const cleaned = mdContent
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/^#{1,3} /gm, '')
+    .trim();
+
+  const header = `${'='.repeat(60)}
+${meta.title.toUpperCase()}
+Нейропродюсер · prostopro.life
+${'='.repeat(60)}
+
+`;
+  const blob = new Blob([header + cleaned], { type: 'text/plain;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+
+  const cardWrap = document.createElement('div');
+  cardWrap.className = 'msg msg-bot';
+  const card = document.createElement('div');
+  card.className = 'file-card';
+  card.innerHTML = `
+    <div class="file-card-info">
+      <div class="file-card-title">\${meta.title}</div>
+      <div class="file-card-sub">\${filename}</div>
+    </div>
+    <a href="\${url}" download="\${filename}">Скачать</a>
+  `;
+  cardWrap.appendChild(card);
+  chatEl.appendChild(cardWrap);
+  scrollChat();
+}
+
+
+function scrollChat() {
+  requestAnimationFrame(() => { chatEl.scrollTop = chatEl.scrollHeight; });
+}
+
+// ════════════════════════════════════════════════
+//  API CALL
+// ════════════════════════════════════════════════
+let isLoading = false;
+
+async function sendMessage(userText) {
+  if (isLoading || !userText.trim()) return;
+  isLoading = true;
+  btnSend.disabled = true;
+
+  // Mark session as started
+  if (!state.started) {
+    state.started = true;
+    if (!isNewMonthMode) {
+      state.currentBlock = 1;
+      updateProgress();
+    }
+  }
+
+  // Add user message to history
+  state.messages.push({ role: 'user', content: userText });
+
+  // Show user message
+  appendUserBubble(userText);
+
+  // Show typing
+  const typingEl = appendTyping();
+
+  // Trim history to last 30 messages to avoid context overflow
+  const MAX_HIST = 30;
+  let rawMsgs = state.messages.length > MAX_HIST
+    ? state.messages.slice(-MAX_HIST)
+    : state.messages;
+
+  // Sanitize: remove empty messages, ensure strings, fix alternating roles
+  rawMsgs = rawMsgs.filter(m => m && m.role && typeof m.content === 'string' && m.content.trim());
+
+  // Ensure messages alternate user/assistant (API requirement)
+  // If two consecutive same-role messages exist, merge them
+  const msgsToSend = [];
+  for (const msg of rawMsgs) {
+    if (msgsToSend.length > 0 && msgsToSend[msgsToSend.length - 1].role === msg.role) {
+      msgsToSend[msgsToSend.length - 1] = {
+        role: msg.role,
+        content: msgsToSend[msgsToSend.length - 1].content + '\n' + msg.content
+      };
+    } else {
+      msgsToSend.push({ role: msg.role, content: msg.content });
+    }
+  }
+
+  // Must start with user message
+  if (msgsToSend.length > 0 && msgsToSend[0].role !== 'user') {
+    msgsToSend.shift();
+  }
+
+  // Must not be empty
+  if (msgsToSend.length === 0) {
+    msgsToSend.push({ role: 'user', content: userText });
+  }
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-dangerous-direct-browser-access': 'true',
+        'x-api-key': API_KEY,
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2500,
+        system: isNewMonthMode ? NEWMONTH_PROMPT : SYSTEM_PROMPT,
+        messages: msgsToSend,
+      }),
+    });
+
+    removeTyping();
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      const status = response.status;
+      // Parse error message — show human-readable text, not raw JSON
+      let errMsg = '';
+      try {
+        const errBody = errData.error || errData;
+        if (errBody.type === 'exceeded_limit' || (errBody['5h'] && errBody['5h'].status === 'exceeded_limit')) {
+          const resetsAt = errBody.resetsAt || errBody['5h']?.resets_at;
+          const resetTime = resetsAt ? new Date(resetsAt * 1000).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}) : 'позже';
+          errMsg = `Исчерпан лимит токенов API. Лимит обновится в ${resetTime}. Пополни баланс на console.anthropic.com или подожди.`;
+        } else {
+          errMsg = errBody.message || JSON.stringify(errBody).slice(0, 120);
+        }
+      } catch(e) { errMsg = \`HTTP \${status}\`; }
+      // Auto-retry with backoff on overload/server errors
+      if (status === 500 || status === 529 || status === 503 || status === 429) {
+        removeTyping();
+        const retryDelays = [3000, 6000, 12000];
+        let lastErr = `HTTP ${status}`;
+        for (const delay of retryDelays) {
+          const waitSec = delay / 1000;
+          const errLabel = status === 429 ? 'Превышен лимит запросов' : 'Сервер перегружен';
+          appendBotBubble(`${errLabel} (${status}), повторяю через ${waitSec} сек...`);
+          await new Promise(r => setTimeout(r, delay));
+          const typingEl2 = appendTyping();
+          try {
+            const retry = await fetch('https://api.anthropic.com/v1/messages', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'anthropic-dangerous-direct-browser-access': 'true',
+                      },
+              body: JSON.stringify({
+                model: 'claude-sonnet-4-20250514',
+                max_tokens: 2500,
+                system: isNewMonthMode ? NEWMONTH_PROMPT : SYSTEM_PROMPT,
+                messages: msgsToSend,
+              }),
+            });
+            removeTyping();
+            if (retry.ok) {
+              const d2 = await retry.json();
+              const t2 = d2.content?.[0]?.text || '';
+              state.messages.push({ role: 'assistant', content: t2 });
+              appendBotBubble(t2);
+              await saveState();
+              isLoading = false;
+              btnSend.disabled = false;
+              inputEl.focus();
+              return;
+            }
+            const e2 = await retry.json().catch(() => ({}));
+            lastErr = e2.error?.message || `HTTP ${retry.status}`;
+          } catch(retryErr) {
+            removeTyping();
+            lastErr = retryErr.message;
+          }
+        }
+        throw new Error(`Сервер недоступен после 3 попыток: ${lastErr}`);
+      }
+      throw new Error(errMsg || `HTTP ${status}`);
+    }
+
+    const data = await response.json();
+    const assistantText = data.content?.[0]?.text || '';
+
+    // Add to history
+    state.messages.push({ role: 'assistant', content: assistantText });
+
+    appendBotBubble(assistantText);
+    await saveState();
+
+  } catch (e) {
+    removeTyping();
+    const errMsg = `Ошибка связи с API: ${e.message}. Попробуй ещё раз.`;
+    appendBotBubble(errMsg);
+  }
+
+  isLoading = false;
+  btnSend.disabled = false;
+  inputEl.focus();
+}
+
+// ════════════════════════════════════════════════
+//  INPUT HANDLERS
+// ════════════════════════════════════════════════
+function autoResize() {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+}
+
+inputEl.addEventListener('input', autoResize);
+
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    doSend();
+  }
+});
+
+btnSend.addEventListener('click', doSend);
+
+function doSend() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  inputEl.value = '';
+  autoResize();
+  sendMessage(text);
+}
+
+// ════════════════════════════════════════════════
+//  VOICE INPUT
+// ════════════════════════════════════════════════
+let recognition = null;
+let isRecording = false;
+
+function initSpeech() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    btnMic.title = 'Голосовой ввод недоступен в этом браузере';
+    btnMic.style.opacity = '.3';
+    btnMic.style.cursor = 'default';
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = 'ru-RU';
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    isRecording = true;
+    btnMic.classList.add('recording');
+    voiceHint.textContent = 'Слушаю...';
+  };
+
+  recognition.onresult = e => {
+    let interim = '';
+    let final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t;
+      else interim += t;
+    }
+    inputEl.value = (inputEl.value + final + interim).trim();
+    autoResize();
+    if (final) voiceHint.textContent = 'Готово. Проверь текст и отправь.';
+  };
+
+  recognition.onerror = e => {
+    voiceHint.textContent = e.error === 'not-allowed' ? 'Нет доступа к микрофону.' : 'Ошибка распознавания.';
+    stopRecording();
+  };
+
+  recognition.onend = () => {
+    stopRecording();
+    if (inputEl.value.trim()) voiceHint.textContent = 'Готово. Проверь и отправь.';
+    else voiceHint.textContent = '';
+  };
+}
+
+function stopRecording() {
+  isRecording = false;
+  btnMic.classList.remove('recording');
+}
+
+btnMic.addEventListener('click', () => {
+  if (!recognition) return;
+  if (isRecording) {
+    recognition.stop();
+  } else {
+    voiceHint.textContent = '';
+    try { recognition.start(); } catch(e) {}
+  }
+});
+
+// ════════════════════════════════════════════════
+//  RESTART
+// ════════════════════════════════════════════════
+btnRestart.addEventListener('click', () => {
+  modalOverlay.classList.add('open');
+});
+modalCancel.addEventListener('click', () => {
+  modalOverlay.classList.remove('open');
+});
+modalConfirm.addEventListener('click', async () => {
+  modalOverlay.classList.remove('open');
+  await clearState();
+  state = { messages: [], currentBlock: 0, doneBlocks: [], generatedFiles: {}, started: false };
+  chatEl.innerHTML = '';
+  chatEl.appendChild(emptyEl);
+  emptyEl.style.display = 'flex';
+  updateProgress();
+});
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+// ════════════════════════════════════════════════
+//  NEW MONTH MODE
+// ════════════════════════════════════════════════
+let isNewMonthMode = false;
+
+document.getElementById('btn-newmonth').addEventListener('click', () => {
+  // Check if there's a saved profile
+  const hasProfile = state.generatedFiles && state.generatedFiles.portrait;
+  if (!hasProfile) {
+    appendBotBubble('Сначала пройди полную распаковку — я сохраню твой профиль, и в следующий раз можно будет пропустить её.');
+    return;
+  }
+  // Confirm
+  if (!confirm('Запустить режим "Новый месяц"? Я пропущу распаковку и сразу перейду к плану на новый период.')) return;
+  
+  isNewMonthMode = true;
+  // Clear chat messages but keep generatedFiles (profile)
+  const savedFiles = { ...state.generatedFiles };
+  state = { messages: [], currentBlock: 0, doneBlocks: [], generatedFiles: savedFiles, started: false };
+  chatEl.innerHTML = '';
+  updateProgress();
+  
+  setTimeout(() => {
+    sendMessage('Начать новый месяц', true);
+  }, 300);
+});
+
+// ════════════════════════════════════════════════
+//  API KEY SCREEN
+// ════════════════════════════════════════════════
+const KEY_STORAGE = 'np_api_key_v1';
+
+async function loadApiKey() {
+  try {
+    const r = await window.storage.get(KEY_STORAGE);
+    if (r && r.value) return r.value;
+  } catch(e) {}
+  return localStorage.getItem(KEY_STORAGE) || '';
+}
+
+async function saveApiKey(key) {
+  try { await window.storage.set(KEY_STORAGE, key); } catch(e) {}
+  localStorage.setItem(KEY_STORAGE, key);
+}
+
+document.getElementById('key-submit').addEventListener('click', async () => {
+  const val = document.getElementById('key-input').value.trim();
+  if (!val.startsWith('sk-ant-')) {
+    document.getElementById('key-input').style.borderColor = '#c0392b';
+    document.getElementById('key-input').placeholder = 'Ключ должен начинаться с sk-ant-...';
+    return;
+  }
+  API_KEY = val;
+  await saveApiKey(val);
+  document.getElementById('key-screen').classList.add('hidden');
+  startSession();
+});
+
+document.getElementById('key-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('key-submit').click();
+});
+
+async function startSession() {
+  const saved = await loadState();
+  if (saved && saved.messages && saved.messages.length > 0) {
+    state = saved;
+    renderAll();
+    updateProgress();
+  } else {
+    chatEl.appendChild(emptyEl);
+    emptyEl.style.display = 'flex';
+    updateProgress();
+    setTimeout(() => { sendMessage('Начать сессию'); }, 600);
+  }
+}
+
+async function init() {
+  initSpeech();
+
+  // Check for saved API key
+  const savedKey = await loadApiKey();
+  if (savedKey) {
+    API_KEY = savedKey;
+    document.getElementById('key-screen').classList.add('hidden');
+    await startSession();
+  }
+  // else: key screen is already visible, waiting for input
+}
+
+init();
+</script>
+</body>
+</html>
